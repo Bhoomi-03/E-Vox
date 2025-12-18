@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Validation Desk - Secure Voting</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        margin: 0;
+        background: radial-gradient(circle at top left, #0f172a, #020617);
+        color: #e5e7eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+      }
+      .nav {
+        position: absolute;
+        top: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 10px;
+        font-size: 0.85rem;
+      }
+      .nav a {
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: #e5e7eb;
+        text-decoration: none;
+        background: rgba(15, 23, 42, 0.85);
+      }
+      .nav a:hover {
+        border-color: #38bdf8;
+      }
+      .card {
+        background: rgba(15, 23, 42, 0.96);
+        padding: 32px 40px;
+        border-radius: 24px;
+        box-shadow: 0 20px 60px rgba(15, 23, 42, 0.9);
+        width: min(480px, 100%);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+      }
+      h1 {
+        margin-top: 0;
+        font-size: 1.6rem;
+        letter-spacing: 0.04em;
+      }
+      p.subtitle {
+        margin-top: 4px;
+        margin-bottom: 24px;
+        color: #9ca3af;
+        font-size: 0.95rem;
+      }
+      label {
+        display: block;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #9ca3af;
+        margin-bottom: 6px;
+      }
+      input[type="text"] {
+        width: 100%;
+        padding: 14px 16px;
+        font-size: 1.05rem;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        background: rgba(15, 23, 42, 0.9);
+        color: #e5e7eb;
+        outline: none;
+      }
+      input[type="text"]:focus {
+        border-color: #38bdf8;
+        box-shadow: 0 0 0 1px #0ea5e9;
+      }
+      button {
+        margin-top: 18px;
+        width: 100%;
+        padding: 14px 18px;
+        font-size: 1.05rem;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        color: #022c22;
+        font-weight: 600;
+        cursor: pointer;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .status {
+        margin-top: 18px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        font-size: 0.95rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .status span.badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+      }
+      .status.success {
+        background: rgba(22, 163, 74, 0.12);
+        border: 1px solid rgba(34, 197, 94, 0.4);
+        color: #bbf7d0;
+      }
+      .status.error {
+        background: rgba(220, 38, 38, 0.16);
+        border: 1px solid rgba(248, 113, 113, 0.6);
+        color: #fecaca;
+      }
+      .system-flag {
+        margin-top: 10px;
+        font-size: 0.8rem;
+        color: #fbbf24;
+      }
+      .hint {
+        margin-top: 10px;
+        font-size: 0.8rem;
+        color: #9ca3af;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="nav">
+      <a href="/frontend/admin.html">Validation Desk</a>
+      <a href="/frontend/vote.html">Voting Kiosk</a>
+      <a href="/frontend/dashboard.html">Live Dashboard</a>
+      <a href="/">Home</a>
+    </div>
+    <div class="card">
+      <h1>Validation Desk</h1>
+      <p class="subtitle">Admin console</p>
+      <form id="verify-form">
+        <label for="aadhaar">Aadhaar Number</label>
+        <input
+          id="aadhaar"
+          type="text"
+          maxlength="12"
+          inputmode="numeric"
+          autocomplete="off"
+          required
+          placeholder="Enter 12-digit Aadhaar"
+        />
+        <button type="submit" id="verify-btn">Verify &amp; Unlock</button>
+      </form>
+      <div id="status"></div>
+      <div id="system-flag" class="system-flag"></div>
+      <p class="hint"></p>
+    </div>
+
+    <script>
+      const API_BASE = "http://localhost:8000";
+
+      // Same hashing as backend generate_voting_token (SHA-256)
+      async function generateToken(aadhaar) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(aadhaar);
+        const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const hashHex = hashArray
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        return hashHex;
+      }
+
+      async function checkSystemState() {
+        try {
+          const res = await fetch(API_BASE + "/system-state");
+          if (!res.ok) return;
+          const data = await res.json();
+          const el = document.getElementById("system-flag");
+          if (data.system_paused) {
+            el.textContent =
+              "Voting is temporarily paused by the security guardrail. Investigate before resuming.";
+          } else {
+            el.textContent = "";
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      document
+        .getElementById("verify-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const aadhaar = document.getElementById("aadhaar").value.trim();
+          const statusEl = document.getElementById("status");
+          const btn = document.getElementById("verify-btn");
+          statusEl.innerHTML = "";
+
+          if (!aadhaar || aadhaar.length < 8) {
+            statusEl.innerHTML =
+              '<div class="status error"><span class="badge">Error</span> Please enter a valid Aadhaar number.</div>';
+            return;
+          }
+
+          btn.disabled = true;
+          try {
+            const res = await fetch(API_BASE + "/admin/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ aadhaar_number: aadhaar }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              // Compute anonymous token on the admin side and share it with kiosk
+              const token = await generateToken(aadhaar);
+              sessionStorage.setItem("current_voting_token", token);
+
+              statusEl.innerHTML =
+                '<div class="status success"><span class="badge">Success</span> ' +
+                "Voter verified. Redirecting kiosk for this voter..." +
+                "</div>";
+              document.getElementById("aadhaar").value = "";
+
+              // After a short pause, automatically move to the kiosk page
+              setTimeout(() => {
+                window.location.href = "/frontend/vote.html";
+              }, 1200);
+            } else {
+              statusEl.innerHTML =
+                '<div class="status error"><span class="badge">Blocked</span> ' +
+                (data.message || "Unable to verify voter.") +
+                "</div>";
+            }
+          } catch (err) {
+            console.error(err);
+            statusEl.innerHTML =
+              '<div class="status error"><span class="badge">Error</span> Network error while verifying.</div>';
+          } finally {
+            btn.disabled = false;
+            checkSystemState();
+          }
+        });
+
+      checkSystemState();
+      setInterval(checkSystemState, 15000);
+    </script>
+  </body>
+  </html>

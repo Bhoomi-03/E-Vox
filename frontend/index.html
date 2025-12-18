@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Secure Voting System – Control Center</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: #020617;
+        color: #e5e7eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        overflow: hidden;
+        position: relative;
+      }
+      .bg-animation {
+        position: absolute;
+        inset: -120px;
+        background-image: radial-gradient(circle at 10% 20%, #22c55e22, transparent 55%),
+          radial-gradient(circle at 80% 0%, #0ea5e922, transparent 55%),
+          radial-gradient(circle at 50% 120%, #6366f122, transparent 55%);
+        filter: blur(4px);
+        opacity: 0.9;
+        animation: bg-shift 18s ease-in-out infinite alternate;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .shell {
+        width: min(900px, 100%);
+        background: rgba(15, 23, 42, 0.98);
+        border-radius: 28px;
+        padding: 28px 30px 26px;
+        border: 1px solid rgba(148, 163, 184, 0.5);
+        box-shadow: 0 26px 80px rgba(15, 23, 42, 1);
+        position: relative;
+        overflow: hidden;
+        animation: shell-fade-in 700ms ease-out forwards;
+        z-index: 1;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 2rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        animation: title-glow 1500ms ease-in-out infinite alternate;
+      }
+      .subtitle {
+        margin: 0 0 22px;
+        font-size: 0.95rem;
+        color: #9ca3af;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 10px;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      a.card {
+        display: block;
+        text-decoration: none;
+        padding: 18px 18px 16px;
+        border-radius: 22px;
+        background: radial-gradient(circle at top left, #0f766e, #020617);
+        border: 1px solid rgba(148, 163, 184, 0.6);
+        color: #e5e7eb;
+        transition: transform 180ms ease, box-shadow 180ms ease,
+          border-color 180ms ease;
+        transform: translateY(8px);
+        opacity: 0;
+      }
+      a.card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 20px 60px rgba(15, 23, 42, 0.9);
+        border-color: #38bdf8;
+      }
+      .label {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        opacity: 0.9;
+      }
+      .title-small {
+        margin-top: 6px;
+        font-size: 1.15rem;
+        font-weight: 600;
+      }
+      .desc {
+        margin-top: 6px;
+        font-size: 0.9rem;
+        color: #d1d5db;
+      }
+      .orb {
+        position: absolute;
+        border-radius: 999px;
+        filter: blur(36px);
+        opacity: 0.35;
+        background: radial-gradient(circle, #22c55e, transparent 60%);
+        animation: orb-drift 10s ease-in-out infinite alternate;
+        pointer-events: none;
+      }
+      .orb.orb-right {
+        background: radial-gradient(circle, #0ea5e9, transparent 60%);
+        animation-delay: 1.5s;
+      }
+      @keyframes bg-shift {
+        from {
+          transform: translate3d(-40px, -10px, 0) scale(1);
+        }
+        to {
+          transform: translate3d(40px, 20px, 0) scale(1.08);
+        }
+      }
+      @keyframes shell-fade-in {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes title-glow {
+        from {
+          text-shadow: 0 0 0 rgba(59, 130, 246, 0.0);
+        }
+        to {
+          text-shadow: 0 0 18px rgba(59, 130, 246, 0.7);
+        }
+      }
+      @keyframes orb-drift {
+        from {
+          transform: translate(-20px, 0);
+        }
+        to {
+          transform: translate(40px, 20px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-animation"></div>
+    <div class="shell">
+      <div
+        class="orb"
+        style="width: 260px; height: 260px; top: -40px; left: -60px"
+      ></div>
+      <div
+        class="orb orb-right"
+        style="width: 260px; height: 260px; bottom: -60px; right: -40px"
+      ></div>
+      <div align="center">
+
+      <h1>E‑Vox SecureVote</h1>
+    </div>
+     
+
+      <div class="grid">
+        <a class="card" href="/frontend/admin.html" style="animation-delay: 120ms">
+          <div class="title-small">Validation Desk</div>
+          <div class="desc">
+            Officer access for voter verification and booth control.
+          </div>
+        </a>
+
+        <a class="card" href="/frontend/vote.html" style="animation-delay: 220ms">
+          <div class="title-small">Voting Kiosk</div>
+          <div class="desc">
+            Voter interface to cast a single confidential vote.
+          </div>
+        </a>
+
+        <a
+          class="card"
+          href="/frontend/dashboard.html"
+          style="animation-delay: 320ms"
+        >
+          <div class="title-small">Live Results Dashboard</div>
+          <div class="desc">
+            Public, read-only view of real-time election results.
+          </div>
+        </a>
+      </div>
+
+      <script>
+        // simple staggered reveal for the role cards
+        window.addEventListener("load", () => {
+          document.querySelectorAll("a.card").forEach((card) => {
+            const delay = card.getAttribute("style") || "";
+            card.style.opacity = "1";
+            card.style.transform = "translateY(0)";
+            card.style.transitionDelay = delay.match(/animation-delay:\s*([0-9]+ms)/)
+              ? RegExp.$1
+              : "0ms";
+          });
+        });
+      </script>
+    </div>
+  </body>
+</html>

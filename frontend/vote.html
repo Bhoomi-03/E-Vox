@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Accessible Voting Kiosk</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script
+      crossorigin
+      src="https://unpkg.com/react@18/umd/react.development.js"
+    ></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+    ></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: radial-gradient(circle at top, #0f172a, #020617);
+        color: #e5e7eb;
+        min-height: 100vh;
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+      }
+      .shell {
+        width: 100%;
+        max-width: 1200px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .nav-links {
+        display: flex;
+        gap: 8px;
+        font-size: 0.8rem;
+      }
+      .nav-links a {
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: #e5e7eb;
+        text-decoration: none;
+      }
+      .nav-links a:hover {
+        border-color: #38bdf8;
+      }
+      .title {
+        font-size: 1.4rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .badge {
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        border: 1px solid rgba(148, 163, 184, 0.6);
+      }
+      .badge.safe {
+        border-color: rgba(34, 197, 94, 0.8);
+        color: #bbf7d0;
+      }
+      .badge.paused {
+        border-color: rgba(248, 113, 113, 0.8);
+        color: #fecaca;
+      }
+      .panel {
+        background: rgba(15, 23, 42, 0.96);
+        border-radius: 26px;
+        padding: 20px 22px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        box-shadow: 0 24px 70px rgba(15, 23, 42, 0.95);
+      }
+      .grid {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      @media (max-width: 800px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .candidate-card {
+        border-radius: 24px;
+        padding: 16px 16px 18px;
+        background: radial-gradient(circle at top left, #0f172a, #020617);
+        border: 2px solid rgba(148, 163, 184, 0.4);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 260px;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+      }
+      .candidate-card.disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      .photo {
+        border-radius: 18px;
+        overflow: hidden;
+        height: 160px;
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+      }
+      .candidate-main {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .avatar {
+        width: 52px;
+        height: 52px;
+        border-radius: 999px;
+        background: radial-gradient(circle at top, #f97316, #9a3412);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        font-weight: 700;
+      }
+      .text-block {
+        flex: 1;
+      }
+      .name {
+        font-size: 1.4rem;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+      .party {
+        font-size: 1rem;
+        color: #e5e7eb;
+        opacity: 0.9;
+      }
+      .symbol {
+        margin-top: 4px;
+        font-size: 0.85rem;
+        color: #e5e7eb;
+        opacity: 0.9;
+      }
+      .progress-ring {
+        position: absolute;
+        right: 16px;
+        bottom: 16px;
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        border: 3px solid rgba(15, 23, 42, 0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .progress-inner {
+        width: 100%;
+        height: 100%;
+        background: conic-gradient(
+          #bbf7d0 var(--progress),
+          rgba(15, 23, 42, 0.8) 0
+        );
+      }
+      .status-bar {
+        margin-top: 10px;
+        min-height: 24px;
+        font-size: 0.95rem;
+      }
+      .status-bar span.ok {
+        color: #bbf7d0;
+      }
+      .status-bar span.err {
+        color: #fecaca;
+      }
+      .receipt-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.95);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 40;
+      }
+      .receipt-card {
+        width: min(460px, 100%);
+        background: #f9fafb;
+        color: #111827;
+        border-radius: 24px;
+        padding: 24px 26px;
+        box-shadow: 0 28px 80px rgba(15, 23, 42, 1);
+        border: 1px solid #e5e7eb;
+        text-align: center;
+      }
+      .receipt-title {
+        font-size: 1.3rem;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .receipt-sub {
+        font-size: 0.9rem;
+        color: #4b5563;
+        margin-bottom: 16px;
+      }
+      .receipt-body {
+        font-size: 1.05rem;
+        margin-bottom: 18px;
+      }
+      .receipt-timer {
+        font-size: 0.9rem;
+        color: #6b7280;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const API_BASE = "http://localhost:8000";
+
+      function useInterval(callback, delay) {
+        React.useEffect(() => {
+          if (delay === null) return;
+          const id = setInterval(callback, delay);
+          return () => clearInterval(id);
+        }, [callback, delay]);
+      }
+
+      function App() {
+        const [candidates, setCandidates] = React.useState([]);
+        const [token, setToken] = React.useState(null);
+        const [status, setStatus] = React.useState("");
+        const [error, setError] = React.useState("");
+        const [systemPaused, setSystemPaused] = React.useState(false);
+        const [pressingId, setPressingId] = React.useState(null);
+        const [pressProgress, setPressProgress] = React.useState(0);
+        const [receipt, setReceipt] = React.useState(null);
+        const [receiptCountdown, setReceiptCountdown] = React.useState(10);
+
+        const candidateImages = React.useMemo(
+          () => ({
+            1: "https://images.pexels.com/photos/1181519/pexels-photo-1181519.jpeg?auto=compress&cs=tinysrgb&w=1200", // person
+            2: "https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?auto=compress&cs=tinysrgb&w=1200", // person
+            3: "https://images.pexels.com/photos/733872/pexels-photo-733872.jpeg?auto=compress&cs=tinysrgb&w=1200", // person
+            4: "https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg?auto=compress&cs=tinysrgb&w=1200", // person
+          }),
+          []
+        );
+
+        React.useEffect(() => {
+          fetch(API_BASE + "/candidates")
+            .then((r) => r.json())
+            .then(setCandidates)
+            .catch(console.error);
+        }, []);
+
+        // When kiosk loads, pull the anonymous token from session storage
+        React.useEffect(() => {
+          const stored = sessionStorage.getItem("current_voting_token");
+          if (stored) {
+            setToken(stored);
+            setStatus(
+              "Kiosk unlocked for this voter. Long-press on a candidate to cast vote."
+            );
+          } else {
+            setStatus(
+              "Waiting for Validation Desk to unlock this kiosk for the next voter."
+            );
+          }
+        }, []);
+
+        const checkSystemState = React.useCallback(() => {
+          fetch(API_BASE + "/system-state")
+            .then((r) => r.json())
+            .then((data) => setSystemPaused(!!data.system_paused))
+            .catch(() => {});
+        }, []);
+
+        useInterval(checkSystemState, 8000);
+        React.useEffect(() => {
+          checkSystemState();
+        }, [checkSystemState]);
+
+        React.useEffect(() => {
+          if (!receipt) return;
+          setReceiptCountdown(10);
+          const id = setInterval(() => {
+            setReceiptCountdown((v) => {
+              if (v <= 1) {
+                clearInterval(id);
+                setReceipt(null);
+                setToken(null);
+                sessionStorage.removeItem("current_voting_token");
+                setStatus("Screen cleared. Next voter ready.");
+                return 10;
+              }
+              return v - 1;
+            });
+          }, 1000);
+          return () => clearInterval(id);
+        }, [receipt]);
+
+        const startPress = (id) => {
+          if (!token || systemPaused || receipt) return;
+          setPressingId(id);
+          setPressProgress(0);
+        };
+
+        const cancelPress = () => {
+          setPressingId(null);
+          setPressProgress(0);
+        };
+
+        React.useEffect(() => {
+          if (!pressingId) return;
+          const start = performance.now();
+          const duration = 2000;
+          let frame;
+
+          const loop = (ts) => {
+            const elapsed = ts - start;
+            const ratio = Math.min(1, elapsed / duration);
+            setPressProgress(ratio);
+            if (ratio < 1 && pressingId) {
+              frame = requestAnimationFrame(loop);
+            } else if (ratio >= 1) {
+              handleVote(pressingId);
+              setPressingId(null);
+              setPressProgress(0);
+            }
+          };
+
+          frame = requestAnimationFrame(loop);
+          return () => cancelAnimationFrame(frame);
+        }, [pressingId]);
+
+        const handleVote = async (candidateId) => {
+          if (!token) {
+            setError(
+              "Kiosk is locked. Ask the polling officer to validate your Aadhaar first."
+            );
+            return;
+          }
+          if (systemPaused) {
+            setError(
+              "Voting is temporarily paused by the security system. Please wait for instructions."
+            );
+            return;
+          }
+          setStatus("");
+          setError("");
+          try {
+            const res = await fetch(API_BASE + "/vote", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token, candidate_id: candidateId }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              const msg =
+                data.detail ||
+                data.message ||
+                "Unable to record vote. Please contact officer.";
+              setError(msg);
+              return;
+            }
+            const chosen = candidates.find((c) => c.id === candidateId);
+            setReceipt({
+              blockId: data.block_id,
+              candidate: chosen ? chosen.name : "Selected Candidate",
+              party: chosen ? chosen.party : "",
+            });
+            setStatus("");
+          } catch (e) {
+            console.error(e);
+            setError("Network error. Unable to record vote.");
+          }
+        };
+
+        return (
+          <div className="shell">
+            <div className="top-bar">
+              <div>
+                <div className="title">Accessible Voting Kiosk</div>
+                <div className="nav-links">
+                  <a href="/frontend/admin.html">Validation Desk</a>
+                  <a href="/frontend/dashboard.html">Live Dashboard</a>
+                  <a href="/">Home</a>
+                </div>
+              </div>
+              <span
+                className={"badge " + (systemPaused ? "paused" : "safe")}
+              >
+                {systemPaused ? "System Paused" : "Guardrail Active"}
+              </span>
+            </div>
+
+            <div className="panel aadhaar-panel">
+              <div style={{ fontSize: "1.05rem", fontWeight: 600 }}>
+                Status
+              </div>
+              <div style={{ fontSize: "0.95rem", color: "#e5e7eb" }}>
+                {token ? "Ready" : "Locked"}
+              </div>
+            </div>
+
+            <div className="panel">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 8,
+                }}
+              >
+                <div style={{ fontSize: "1.05rem", fontWeight: 600 }}>
+                  Step 2 – Long-Press to Vote
+                </div>
+                <div style={{ fontSize: "0.85rem", color: "#9ca3af" }}>
+                  Hold for 2 seconds to confirm your choice
+                </div>
+              </div>
+              <div className="grid">
+                {candidates.map((c) => {
+                  const initial = c.name ? c.name.charAt(0).toUpperCase() : "?";
+                  const disabled = !token || systemPaused || !!receipt;
+                  const active = pressingId === c.id;
+                  return (
+                    <div
+                      key={c.id}
+                      className={
+                        "candidate-card" + (disabled ? " disabled" : "")
+                      }
+                      onMouseDown={() => startPress(c.id)}
+                      onMouseUp={cancelPress}
+                      onMouseLeave={cancelPress}
+                      onTouchStart={() => startPress(c.id)}
+                      onTouchEnd={cancelPress}
+                    >
+                      <div
+                        className="photo"
+                        style={{
+                          backgroundImage: `url(${
+                            candidateImages[c.id] || candidateImages[1]
+                          })`,
+                        }}
+                      ></div>
+                      <div className="candidate-main">
+                        <div className="avatar">{initial}</div>
+                        <div className="text-block">
+                          <div className="name">{c.name}</div>
+                          <div className="party">{c.party}</div>
+                          <div className="symbol">
+                            Option: <span style={{ fontWeight: 600 }}>{c.party}</span>
+                          </div>
+                        </div>
+                      </div>
+                      {active && (
+                        <div className="progress-ring">
+                          <div
+                            className="progress-inner"
+                            style={{
+                              "--progress": `${Math.floor(
+                                pressProgress * 360
+                              )}deg`,
+                            }}
+                          ></div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="status-bar">
+                {status && <span className="ok">{status}</span>}
+                {!status && error && <span className="err">{error}</span>}
+              </div>
+            </div>
+
+            {receipt && (
+              <div className="receipt-overlay">
+                <div className="receipt-card" aria-live="polite">
+                  <div className="receipt-title">Digital Vote Receipt</div>
+                  <div className="receipt-sub">
+                    This is a silent confirmation (VVPAT-style). It will
+                    disappear automatically.
+                  </div>
+                  <div className="receipt-body">
+                    <div>
+                      <strong>Candidate:</strong> {receipt.candidate}
+                    </div>
+                    {receipt.party && (
+                      <div>
+                        <strong>Party:</strong> {receipt.party}
+                      </div>
+                    )}
+                    <div style={{ marginTop: 12, fontSize: "0.95rem" }}>
+                      Your vote has been securely recorded in the digital
+                      ledger.
+                    </div>
+                  </div>
+                  <div className="receipt-timer">
+                    Screen clears in {receiptCountdown} seconds…
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+  </html>
+
+

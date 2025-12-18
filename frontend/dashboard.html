@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Public Live Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: radial-gradient(circle at top, #020617, #020617 40%, #000);
+        color: #e5e7eb;
+        min-height: 100vh;
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+      }
+      .shell {
+        width: 100%;
+        max-width: 1280px;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 2fr 1.1fr;
+        gap: 20px;
+      }
+      @media (max-width: 960px) {
+        .shell {
+          grid-template-columns: 1fr;
+        }
+      }
+      .panel {
+        background: rgba(15, 23, 42, 0.98);
+        border-radius: 24px;
+        padding: 20px 22px;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        box-shadow: 0 24px 70px rgba(15, 23, 42, 0.95);
+      }
+      .header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .nav-links {
+        display: flex;
+        gap: 8px;
+        font-size: 0.8rem;
+        margin-top: 4px;
+      }
+      .nav-links a {
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: #e5e7eb;
+        text-decoration: none;
+      }
+      .nav-links a:hover {
+        border-color: #38bdf8;
+      }
+      .title {
+        font-size: 1.4rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .subtitle {
+        font-size: 0.9rem;
+        color: #9ca3af;
+      }
+      .badge {
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        border: 1px solid rgba(148, 163, 184, 0.6);
+      }
+      .badge.live {
+        border-color: rgba(34, 197, 94, 0.8);
+        color: #bbf7d0;
+      }
+      .badge.paused {
+        border-color: rgba(248, 113, 113, 0.8);
+        color: #fecaca;
+      }
+      .log-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        max-height: 420px;
+        overflow-y: auto;
+        font-size: 0.9rem;
+      }
+      .log-item {
+        padding: 7px 9px;
+        border-radius: 10px;
+        margin-bottom: 6px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(30, 64, 175, 0.8);
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .log-main {
+        color: #bfdbfe;
+      }
+      .log-meta {
+        font-size: 0.78rem;
+        color: #9ca3af;
+      }
+      .controls {
+        margin-top: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .controls button {
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.7);
+        background: rgba(15, 23, 42, 0.9);
+        color: #e5e7eb;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+      .controls button:hover {
+        border-color: #38bdf8;
+      }
+      .chart-wrapper {
+        margin-top: 12px;
+        height: 260px;
+      }
+      @media (max-width: 960px) {
+        .chart-wrapper {
+          height: 220px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="panel">
+        <div class="header-row">
+          <div>
+            <div class="title">Live Vote Count</div>
+            <div class="subtitle"></div>
+            <div class="nav-links">
+              <a href="/frontend/admin.html">Validation Desk</a>
+              <a href="/frontend/vote.html">Voting Kiosk</a>
+              <a href="/">Home</a>
+            </div>
+          </div>
+          <div>
+            <span id="live-badge" class="badge live">Live Feed</span>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="btn-simulate-attack">Simulate Attack (demo)</button>
+          <button id="btn-resume-system">Resume System</button>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="resultsChart"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="header-row">
+          <div>
+            <div class="title">Security Log</div>
+            <div class="subtitle">
+              Ledger blocks as they are sealed into the chain.
+            </div>
+          </div>
+        </div>
+        <ul id="log-list" class="log-list"></ul>
+      </div>
+    </div>
+
+    <script>
+      const API_BASE = "http://localhost:8000";
+
+      const candidateById = {};
+      let chart;
+
+      async function loadCandidatesAndResults() {
+        const [candRes, resultsRes] = await Promise.all([
+          fetch(API_BASE + "/candidates"),
+          fetch(API_BASE + "/results"),
+        ]);
+        const candidates = await candRes.json();
+        const results = await resultsRes.json();
+
+        candidates.forEach((c) => {
+          candidateById[c.id] = c;
+        });
+
+        const labels = candidates.map((c) => c.name);
+        const dataMap = {};
+        results.forEach((r) => {
+          dataMap[r.candidate_id] = r.votes;
+        });
+        const counts = candidates.map((c) => dataMap[c.id] || 0);
+
+        const ctx = document.getElementById("resultsChart").getContext("2d");
+        chart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Votes",
+                data: counts,
+                backgroundColor: [
+                  "rgba(34,197,94,0.9)",
+                  "rgba(59,130,246,0.9)",
+                  "rgba(249,115,22,0.9)",
+                  "rgba(244,63,94,0.9)",
+                ],
+                borderColor: [
+                  "rgba(34,197,94,1)",
+                  "rgba(59,130,246,1)",
+                  "rgba(249,115,22,1)",
+                  "rgba(244,63,94,1)",
+                ],
+                borderWidth: 1.5,
+                borderRadius: 12,
+                maxBarThickness: 60,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                labels: {
+                  color: "#e5e7eb",
+                  font: { size: 12 },
+                },
+              },
+              tooltip: {
+                backgroundColor: "rgba(15,23,42,0.95)",
+                borderColor: "rgba(148,163,184,0.7)",
+                borderWidth: 1,
+                titleColor: "#e5e7eb",
+                bodyColor: "#d1d5db",
+              },
+            },
+            scales: {
+              x: {
+                ticks: { color: "#e5e7eb" },
+                grid: { display: false },
+              },
+              y: {
+                beginAtZero: true,
+                ticks: { precision: 0, color: "#9ca3af" },
+                grid: { color: "rgba(55,65,81,0.5)" },
+              },
+            },
+          },
+        });
+      }
+
+      function pushLogEntry(block) {
+        const list = document.getElementById("log-list");
+        const li = document.createElement("li");
+        li.className = "log-item";
+        const candidate =
+          candidateById[block.candidate_id] &&
+          candidateById[block.candidate_id].name;
+        const main = document.createElement("div");
+        main.className = "log-main";
+        main.textContent = `Secure Vote Verified: Block #${block.id}`;
+        const meta = document.createElement("div");
+        meta.className = "log-meta";
+        const timeLabel = block.timestamp
+          ? new Date(block.timestamp).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "";
+        meta.textContent = `${timeLabel}${
+          timeLabel ? " · " : ""
+        }Candidate: ${candidate || "#" + block.candidate_id}`;
+        li.appendChild(main);
+        li.appendChild(meta);
+        list.insertBefore(li, list.firstChild);
+      }
+
+      async function loadInitialLedger() {
+        try {
+          const res = await fetch(API_BASE + "/ledger-log?limit=30");
+          const data = await res.json();
+          data.reverse().forEach(pushLogEntry);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      async function monitorSystemState() {
+        try {
+          const res = await fetch(API_BASE + "/system-state");
+          const data = await res.json();
+          const badge = document.getElementById("live-badge");
+          if (data.system_paused) {
+            badge.textContent = "Guardrail: Paused";
+            badge.classList.remove("live");
+            badge.classList.add("paused");
+          } else {
+            badge.textContent = "Live Feed";
+            badge.classList.remove("paused");
+            badge.classList.add("live");
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      async function simulateAttack() {
+        try {
+          const res = await fetch(API_BASE + "/admin/simulate-attack", {
+            method: "POST",
+          });
+          // no-op: log impact is visible via guardrail events and chart
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      async function resumeSystem() {
+        try {
+          const res = await fetch(API_BASE + "/admin/resume", {
+            method: "POST",
+          });
+          if (res.ok) {
+            monitorSystemState();
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      function connectSocket() {
+        const socket = io("http://localhost:8000", {
+          transports: ["websocket"],
+        });
+
+        socket.on("connect", () => {
+          console.log("Connected to live feed");
+        });
+
+        socket.on("vote_cast", (payload) => {
+          if (!chart) return;
+          const idx =
+            chart.data.labels.findIndex(
+              (name, i) => candidateById[payload.candidate_id]?.name === name
+            ) ?? -1;
+          if (idx >= 0) {
+            chart.data.datasets[0].data[idx] =
+              (chart.data.datasets[0].data[idx] || 0) + 1;
+            chart.update("none");
+          }
+          pushLogEntry({
+            id: payload.block_id,
+            candidate_id: payload.candidate_id,
+            timestamp: payload.timestamp,
+          });
+        });
+
+        socket.on("system_paused", (state) => {
+          monitorSystemState();
+          const list = document.getElementById("log-list");
+          const li = document.createElement("li");
+          li.className = "log-item";
+          const main = document.createElement("div");
+          main.className = "log-main";
+          main.textContent =
+            "Security Guardrail Activated: High voting velocity detected.";
+          const meta = document.createElement("div");
+          meta.className = "log-meta";
+          meta.textContent = new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          li.appendChild(main);
+          li.appendChild(meta);
+          list.insertBefore(li, list.firstChild);
+        });
+
+        socket.on("system_resumed", (state) => {
+          monitorSystemState();
+          const list = document.getElementById("log-list");
+          const li = document.createElement("li");
+          li.className = "log-item";
+          const main = document.createElement("div");
+          main.className = "log-main";
+          main.textContent = "Security Guardrail Released: System resumed.";
+          const meta = document.createElement("div");
+          meta.className = "log-meta";
+          meta.textContent = new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          li.appendChild(main);
+          li.appendChild(meta);
+          list.insertBefore(li, list.firstChild);
+        });
+      }
+
+      (async function init() {
+        await loadCandidatesAndResults();
+        await loadInitialLedger();
+        await monitorSystemState();
+        setInterval(monitorSystemState, 10000);
+        document
+          .getElementById("btn-simulate-attack")
+          .addEventListener("click", simulateAttack);
+        document
+          .getElementById("btn-resume-system")
+          .addEventListener("click", resumeSystem);
+        connectSocket();
+      })();
+    </script>
+  </body>
+  </html>
+
+
